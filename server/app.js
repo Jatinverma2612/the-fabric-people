@@ -1,3 +1,4 @@
+import "./config/dotenv.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -14,16 +15,16 @@ import badgeRoutes from "./routes/badges.route.js";
 import contactRoutes from "./routes/contact.route.js";
 import HomepageRouter from "./routes/homepage.route.js";
 import { errorMiddleware } from "./middleware/errorMiddleware.js";
-import "./config/dotenv.js";
-import "./config/mongo.js";
+import { connectDB } from "./config/mongo.js";
 
 const app = express();
 
 const allowedOrigins = [
   "https://the-fabric-people.vercel.app",
+  "https://the-fabric-people-delta.vercel.app",
   "http://localhost:5173",
   ...(process.env.CORS_ORIGINS?.split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean) ?? []),
 ];
 
@@ -35,13 +36,32 @@ app.use(
         return;
       }
 
-      callback(new Error("Not allowed by CORS"));
+      const error = new Error("Not allowed by CORS");
+      error.statusCode = 403;
+      callback(error);
     },
     credentials: true,
   }),
 );
 app.use(express.json({ limit: "50mb" }));
 app.use(cookieParser());
+
+app.get("/", (_req, res) => {
+  res.json({ ok: true, service: "the-fabric-people-api" });
+});
+
+app.get("/api/health", (_req, res) => {
+  res.json({ ok: true, status: "running" });
+});
+
+app.use(async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.use("/api/auth/admin", adminAuthRoutes);
 app.use("/api/user", userAuthRoutes);
@@ -57,8 +77,12 @@ app.use("/api/contact", contactRoutes);
 app.use("/api/home", HomepageRouter);
 app.use(errorMiddleware);
 
-app.listen(process.env.PORT, () => {
-  console.log("Server stared on", process.env.PORT);
-});
+if (process.env.VERCEL !== "1") {
+  const port = process.env.PORT || 8000;
+  connectDB().catch(() => {});
+  app.listen(port, () => {
+    console.log("Server started on", port);
+  });
+}
 
 export default app;

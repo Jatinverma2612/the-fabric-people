@@ -3,7 +3,7 @@ import { buildLoginRedirectFromWindow } from "./authRedirect";
 const BASE_URL =
 import.meta.env.VITE_API_BASE_URL ?? (
 import.meta.env.MODE === "production" ?
-"https://tfp-backend.onrender.com" :
+"https://the-fabric-people-api.vercel.app" :
 "http://localhost:8000");
 const API_URL = `${BASE_URL}/api`;
 
